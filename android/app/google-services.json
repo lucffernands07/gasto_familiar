@@ -7,6 +7,43 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:170411335258:android:ab495b9ece7edd5d92c263",
+        "android_client_info": {
+          "package_name": "app.gastofamiliar.labseven"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "170411335258-b62kv7u21sja5j7jc1hfi04jtvj5r74s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.gastofamiliar.labseven",
+            "certificate_hash": "4b242c887c8bf5f1535d0cb7b86264d285725eb7"
+          }
+        },
+        {
+          "client_id": "170411335258-0oa5v413oh9e7ta7h8qu2lsane6h44eh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALnFM1cKm7W0vB2pDnTzhxaHIFoUp-yO8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "170411335258-0oa5v413oh9e7ta7h8qu2lsane6h44eh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:170411335258:android:79fac8007b54aba592c263",
         "android_client_info": {
           "package_name": "com.example.gasto_familiar"

@@ -9,3 +9,7 @@ android/build/
 .idea/
 *.iml
 *.log
+
+# Assinatura e saida local Android
+key/
+android/app/release/
