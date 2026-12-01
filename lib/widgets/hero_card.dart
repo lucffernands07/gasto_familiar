@@ -98,8 +98,10 @@ class _HeroCardState extends State<HeroCard> {
             double gastosPrevios = 0.0;
             double despesasPendentes = 0.0;
 
-            double receitasVale = 0.0;
-            double gastosVale = 0.0;
+            double receitasValeEfetivas = 0.0;
+            double gastosValeEfetivos = 0.0;
+            double receitasValePrevistas = 0.0;
+            double gastosValePrevistos = 0.0;
 
             if (txSnapshot.hasData) {
               for (var doc in txSnapshot.data!.docs) {
@@ -126,30 +128,40 @@ class _HeroCardState extends State<HeroCard> {
                   if (status == 'Recebido') {
                     receitasEfetivas += amount;
                     receitasPrevias += amount;
-                    if (isVale) receitasVale += amount;
+                    if (isVale) {
+                      receitasValeEfetivas += amount;
+                      receitasValePrevistas += amount;
+                    }
                   } else if (status == 'Pendente') {
                     receitasPrevias += amount;
-                    if (isVale) receitasVale += amount;
+                    if (isVale) receitasValePrevistas += amount;
                   } else if (status == 'Vale') {
-                    receitasVale += amount; // Vale fica isolado e não mexe no previsto geral
+                    // Vale fica isolado e não mexe no previsto geral
+                    receitasValePrevistas += amount;
                   }
                 } else {
                   if (status == 'Pago') {
                     gastosEfetivos += amount;
                     gastosPrevios += amount;
-                    if (isVale) gastosVale += amount;
+                    if (isVale) {
+                      gastosValeEfetivos += amount;
+                      gastosValePrevistos += amount;
+                    }
                   } else if (status == 'Pendente') {
                     despesasPendentes += amount;
                     gastosPrevios += amount;
-                    if (isVale) gastosVale += amount;
+                    if (isVale) gastosValePrevistos += amount;
                   } else if (status == 'Vale') {
-                    gastosVale += amount; // Vale fica isolado e não mexe no previsto geral
+                    // Vale fica isolado e não mexe no previsto geral
+                    gastosValePrevistos += amount;
                   }
                 }
               }
             }
 
-            final double saldoVale = receitasVale - gastosVale;
+            final double saldoVale = receitasValeEfetivas - gastosValeEfetivos;
+            final double saldoValePrevisto =
+                receitasValePrevistas - gastosValePrevistos;
             final saldoTotal = receitasEfetivas - gastosEfetivos;
             final saldoPrevio = receitasPrevias - gastosPrevios;
 
@@ -323,6 +335,9 @@ class _HeroCardState extends State<HeroCard> {
                       Colors.purple,
                       null,
                       customIconText: '20',
+                      subTextoPrevisto: widget.mostrarSaldo
+                          ? '(Previsto: R\$ ${saldoValePrevisto.toStringAsFixed(2).replaceFirst('.', ',')})'
+                          : '(Previsto: R\$ ••••••)',
                     ),
                   ),
                 ],
