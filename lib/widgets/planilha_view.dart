@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +19,71 @@ class PlanilhaView extends StatelessWidget {
     required this.mesSelecionado,
     this.onIrParaMesAnterior,
   });
+
+  String _formatarCentavosBr(String digitos) {
+    final String limpo = digitos.replaceAll(RegExp(r'\D'), '');
+    if (limpo.isEmpty) return '';
+    final int centavos = int.parse(limpo);
+    final String parteInteira = (centavos ~/ 100).toString();
+    final String centavosStr = (centavos % 100).toString().padLeft(2, '0');
+
+    final StringBuffer inteiroFormatado = StringBuffer();
+    for (int i = 0; i < parteInteira.length; i++) {
+      if (i > 0 && (parteInteira.length - i) % 3 == 0) {
+        inteiroFormatado.write('.');
+      }
+      inteiroFormatado.write(parteInteira[i]);
+    }
+
+    return '${inteiroFormatado.toString()},$centavosStr';
+  }
+
+  String _formatarDoubleBr(double valor) {
+    final int centavos = (valor * 100).round();
+    if (centavos == 0) return '0,00';
+    return _formatarCentavosBr(centavos.toString());
+  }
+
+  double _parseValorFormatado(String texto) {
+    final String limpo = texto.replaceAll(RegExp(r'\D'), '');
+    if (limpo.isEmpty) return 0.0;
+    return int.parse(limpo) / 100.0;
+  }
+
+  List<TextInputFormatter> _formatadoresValorMoeda() {
+    return [
+      FilteringTextInputFormatter.digitsOnly,
+      TextInputFormatter.withFunction((oldValue, newValue) {
+        final String textoFormatado = _formatarCentavosBr(newValue.text);
+        return TextEditingValue(
+          text: textoFormatado,
+          selection: TextSelection.collapsed(offset: textoFormatado.length),
+        );
+      }),
+    ];
+  }
+
+  void _normalizarValorDaCalculadora(TextEditingController controller) {
+    final String raw = controller.text.trim();
+    if (raw.isEmpty) return;
+
+    final double? parsed = double.tryParse(raw.replaceAll(',', '.'));
+    if (parsed != null) {
+      final int centavos = (parsed * 100).round();
+      final String formatado =
+          centavos > 0 ? _formatarCentavosBr(centavos.toString()) : '';
+      controller.value = TextEditingValue(
+        text: formatado,
+        selection: TextSelection.collapsed(offset: formatado.length),
+      );
+    } else {
+      final String formatado = _formatarCentavosBr(raw);
+      controller.value = TextEditingValue(
+        text: formatado,
+        selection: TextSelection.collapsed(offset: formatado.length),
+      );
+    }
+  }
 
   Widget _buildBotaoCopiar(BuildContext context) {
     return Container(
@@ -68,7 +134,8 @@ class PlanilhaView extends StatelessWidget {
   Future<void> _registrarHistorico(String acao, String detalhes) async {
     final user = FirebaseAuth.instance.currentUser;
     final prefs = await SharedPreferences.getInstance();
-    final nomeDispositivo = prefs.getString('device_nickname') ?? 'Dispositivo Padrão';
+    final nomeDispositivo =
+        prefs.getString('device_nickname') ?? 'Dispositivo Padrão';
 
     await FirebaseFirestore.instance
         .collection('families')
@@ -89,13 +156,20 @@ class PlanilhaView extends StatelessWidget {
     Map<String, dynamic> dadosAtuais,
   ) {
     final db = FirebaseFirestore.instance;
-    final descController = TextEditingController(text: dadosAtuais['descricao'] ?? '');
+    final descController =
+        TextEditingController(text: dadosAtuais['descricao'] ?? '');
+    final double valorInicialDouble = (dadosAtuais['valor'] ?? 0.0).toDouble();
+    final int centavosIniciais = (valorInicialDouble * 100).round();
     final valorController = TextEditingController(
-      text: (dadosAtuais['valor'] ?? 0.0).toString().replaceFirst('.', ','),
+      text: centavosIniciais > 0
+          ? _formatarCentavosBr(centavosIniciais.toString())
+          : '',
     );
-    final catController = TextEditingController(text: dadosAtuais['categoria'] ?? 'Geral');
+    final catController =
+        TextEditingController(text: dadosAtuais['categoria'] ?? 'Geral');
     String statusAtual = dadosAtuais['status'] ?? 'Recebido';
-    bool isValeAtual = (dadosAtuais['isVale'] == true) || (statusAtual == 'Vale');
+    bool isValeAtual =
+        (dadosAtuais['isVale'] == true) || (statusAtual == 'Vale');
     final bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     showDialog(
@@ -103,20 +177,28 @@ class PlanilhaView extends StatelessWidget {
       builder: (context) => StatefulBuilder(
         builder: (context, setStateDialog) => AlertDialog(
           backgroundColor: const Color(0xFFFAF6EE),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Editar Transação', style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text('Editar Transação',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               Container(
                 decoration: const BoxDecoration(
                   color: Color(0xFFFFCBDD),
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
-                  icon: const Icon(Icons.calculate_outlined, color: Color(0xFF2C3E50), size: 22),
+                  icon: const Icon(Icons.calculate_outlined,
+                      color: Color(0xFF2C3E50), size: 22),
                   tooltip: 'Calculadora',
-                  onPressed: () => CalculadoraDialog.mostrar(context, valorController, isDarkMode),
+                  onPressed: () {
+                    CalculadoraDialog.mostrar(
+                        context, valorController, isDarkMode);
+                    Future.microtask(
+                        () => _normalizarValorDaCalculadora(valorController));
+                  },
                 ),
               ),
             ],
@@ -143,7 +225,8 @@ class PlanilhaView extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: valorController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: TextInputType.number,
+                  inputFormatters: _formatadoresValorMoeda(),
                   decoration: const InputDecoration(
                     labelText: 'Valor',
                     border: OutlineInputBorder(),
@@ -151,7 +234,8 @@ class PlanilhaView extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: ['Recebido', 'Pago', 'Pendente', 'Vale'].contains(statusAtual)
+                  value: ['Recebido', 'Pago', 'Pendente', 'Vale']
+                          .contains(statusAtual)
                       ? statusAtual
                       : 'Recebido',
                   decoration: const InputDecoration(
@@ -175,7 +259,8 @@ class PlanilhaView extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 CheckboxListTile(
-                  title: const Text('Incluir no cálculo de Vale', style: TextStyle(fontSize: 14)),
+                  title: const Text('Incluir no cálculo de Vale',
+                      style: TextStyle(fontSize: 14)),
                   value: isValeAtual,
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
@@ -203,10 +288,12 @@ class PlanilhaView extends StatelessWidget {
               },
               child: const Text('Excluir', style: TextStyle(color: Colors.red)),
             ),
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar')),
             ElevatedButton(
               onPressed: () async {
-                final novoValor = double.tryParse(valorController.text.replaceAll(',', '.')) ?? 0.0;
+                final novoValor = _parseValorFormatado(valorController.text);
                 final novaDesc = descController.text.trim();
                 final novaCat = catController.text.trim();
 
@@ -218,20 +305,23 @@ class PlanilhaView extends StatelessWidget {
                       .doc(transId)
                       .update({
                     'categoria': novaCat.isNotEmpty ? novaCat : 'Geral',
-                    'descricao': novaDesc.isNotEmpty ? novaDesc : 'Transação',
+                    'descricao':
+                        novaDesc.isNotEmpty ? novaDesc : 'Transação',
                     'valor': novoValor,
                     'status': statusAtual,
                     'isVale': statusAtual == 'Vale' ? true : isValeAtual,
                   });
                   await _registrarHistorico(
                     'Edição',
-                    'Transação "$novaDesc" atualizada ($novoValor - $statusAtual)',
+                    'Transação "$novaDesc" atualizada (${_formatarDoubleBr(novoValor)} - $statusAtual)',
                   );
                   if (context.mounted) Navigator.pop(context);
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD4E6F1)),
-              child: const Text('Salvar', style: TextStyle(color: Color(0xFF2C3E50))),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFD4E6F1)),
+              child: const Text('Salvar',
+                  style: TextStyle(color: Color(0xFF2C3E50))),
             ),
           ],
         ),
@@ -250,11 +340,15 @@ class PlanilhaView extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(Icons.calendar_today_outlined, size: 48, color: Color(0xFF888888)),
+          const Icon(Icons.calendar_today_outlined,
+              size: 48, color: Color(0xFF888888)),
           const SizedBox(height: 12),
           const Text(
             'Nenhuma transação neste mês',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF333333)),
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF333333)),
           ),
           const SizedBox(height: 6),
           const Text(
@@ -286,7 +380,8 @@ class PlanilhaView extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
             padding: EdgeInsets.all(40),
-            child: Center(child: CircularProgressIndicator(color: Color(0xFF4A4A4A))),
+            child: Center(
+                child: CircularProgressIndicator(color: Color(0xFF4A4A4A))),
           );
         }
 
@@ -303,14 +398,17 @@ class PlanilhaView extends StatelessWidget {
           if (data['createdAt'] != null) {
             final Timestamp timestamp = data['createdAt'];
             final DateTime dataTx = timestamp.toDate();
-            if (dataTx.year != mesSelecionado.year || dataTx.month != mesSelecionado.month) {
+            if (dataTx.year != mesSelecionado.year ||
+                dataTx.month != mesSelecionado.month) {
               continue;
             }
           }
 
           final categoria = (data['categoria'] ?? 'Geral').toString();
           final tipo = (data['tipo'] ?? 'despesa').toString();
-          final status = (data['status'] ?? (tipo == 'receita' ? 'Recebido' : 'Pago')).toString();
+          final status = (data['status'] ??
+                  (tipo == 'receita' ? 'Recebido' : 'Pago'))
+              .toString();
 
           tabelasPorCategoria.putIfAbsent(categoria, () => []);
           tabelasPorCategoria[categoria]!.add({
@@ -349,16 +447,22 @@ class PlanilhaView extends StatelessWidget {
                   if (s == 'Vale') return 3;
                   return 2;
                 }
+
                 return peso(a['status']).compareTo(peso(b['status']));
               });
 
               final tipo = tiposPorCategoria[categoria] ?? 'despesa';
               final isReceita = tipo == 'receita';
 
-              final Color corHeader = isReceita ? const Color(0xFFA8E6CF) : const Color(0xFFFF8B94);
-              final Color corTextoHeader = isReceita ? const Color(0xFF1B4D3E) : const Color(0xFF5C1D24);
+              final Color corHeader = isReceita
+                  ? const Color(0xFFA8E6CF)
+                  : const Color(0xFFFF8B94);
+              final Color corTextoHeader = isReceita
+                  ? const Color(0xFF1B4D3E)
+                  : const Color(0xFF5C1D24);
 
-              double totalCategoria = itens.fold(0.0, (sum, item) => sum + (item['valor'] as double));
+              double totalCategoria = itens.fold(
+                  0.0, (sum, item) => sum + (item['valor'] as double));
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 20),
@@ -378,10 +482,12 @@ class PlanilhaView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
                         color: corHeader,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                        borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(15)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -439,7 +545,8 @@ class PlanilhaView extends StatelessWidget {
                       }
 
                       return InkWell(
-                        onTap: () => _mostrarDialogEditarTransacao(context, item['id'].toString(), {
+                        onTap: () => _mostrarDialogEditarTransacao(
+                            context, item['id'].toString(), {
                           'categoria': categoria,
                           'descricao': item['descricao'],
                           'valor': item['valor'],
@@ -448,9 +555,11 @@ class PlanilhaView extends StatelessWidget {
                           'tipo': item['tipo'],
                         }),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
                           decoration: const BoxDecoration(
-                            border: Border(bottom: BorderSide(color: Color(0xFFF4F0E6))),
+                            border: Border(
+                                bottom: BorderSide(color: Color(0xFFF4F0E6))),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -470,7 +579,8 @@ class PlanilhaView extends StatelessWidget {
                                 flex: 2,
                                 child: Text(
                                   mostrarSaldo
-                                      ? (item['valor'] as double).toStringAsFixed(2).replaceFirst('.', ',')
+                                      ? _formatarDoubleBr(
+                                          item['valor'] as double)
                                       : '•••',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
@@ -498,10 +608,12 @@ class PlanilhaView extends StatelessWidget {
                       );
                     }),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
                       decoration: const BoxDecoration(
                         color: Color(0xFFEFEBE4),
-                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(15)),
+                        borderRadius: BorderRadius.vertical(
+                            bottom: Radius.circular(15)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -516,7 +628,7 @@ class PlanilhaView extends StatelessWidget {
                           ),
                           Text(
                             mostrarSaldo
-                                ? totalCategoria.toStringAsFixed(2).replaceFirst('.', ',')
+                                ? _formatarDoubleBr(totalCategoria)
                                 : '•••',
                             style: const TextStyle(
                               fontSize: 15,

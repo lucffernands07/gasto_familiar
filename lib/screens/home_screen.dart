@@ -110,6 +110,28 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
+  void _normalizarValorDaCalculadora(TextEditingController controller) {
+    final String raw = controller.text.trim();
+    if (raw.isEmpty) return;
+
+    final double? parsed = double.tryParse(raw.replaceAll(',', '.'));
+    if (parsed != null) {
+      final int centavos = (parsed * 100).round();
+      final String formatado =
+          centavos > 0 ? _formatarCentavosBr(centavos.toString()) : '';
+      controller.value = TextEditingValue(
+        text: formatado,
+        selection: TextSelection.collapsed(offset: formatado.length),
+      );
+    } else {
+      final String formatado = _formatarCentavosBr(raw);
+      controller.value = TextEditingValue(
+        text: formatado,
+        selection: TextSelection.collapsed(offset: formatado.length),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -537,8 +559,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         _isDarkMode ? Colors.white70 : const Color(0xFF333333),
                     size: 22),
                 tooltip: 'Calculadora',
-                onPressed: () => CalculadoraDialog.mostrar(
-                    context, valorController, _isDarkMode),
+                onPressed: () {
+                  CalculadoraDialog.mostrar(
+                      context, valorController, _isDarkMode);
+                  Future.microtask(
+                      () => _normalizarValorDaCalculadora(valorController));
+                },
               ),
             ),
             Row(
