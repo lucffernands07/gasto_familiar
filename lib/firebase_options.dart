@@ -17,17 +17,18 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyDq_GMcCXsvskqYgaAZ37BeezGV0KqiPyE',
-    appId: '1:170411335258:web:e0586e0828cf1262d5ea85', // Verifique no painel do Firebase se o seu appId web é este mesmo
+    appId: '1:170411335258:web:e0586e0828cf1262d5ea85',
     messagingSenderId: '170411335258',
     projectId: 'controle-familiar-b9057',
-    authDomain: 'controle-familiar-b9057.firebaseapp.com',
-    storageBucket: 'controle-familiar-b9057.appspot.com',
+    authDomain: 'https://firebaseapp.com',
+    storageBucket: 'https://appspot.com',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDq_GMcCXsvskqYgaAZ37BeezGV0KqiPyE',
-    appId: '1:170411335258:android:e0586e0828cf1262d5ea85',
+    appId: '1:170411335258:android:ab495b9ece7edd5d92c263',
     messagingSenderId: '170411335258',
     projectId: 'controle-familiar-b9057',
+    storageBucket: 'https://appspot.com',
   );
 }
