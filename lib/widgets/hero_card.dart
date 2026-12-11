@@ -127,32 +127,38 @@ class _HeroCardState extends State<HeroCard> {
                 if (tipo == 'receita') {
                   if (status == 'Recebido') {
                     receitasEfetivas += amount;
-                    receitasPrevias += amount;
                     if (isVale) {
                       receitasValeEfetivas += amount;
                       receitasValePrevistas += amount;
+                    } else {
+                      receitasPrevias += amount;
                     }
                   } else if (status == 'Pendente') {
-                    receitasPrevias += amount;
-                    if (isVale) receitasValePrevistas += amount;
+                    if (isVale) {
+                      receitasValePrevistas += amount;
+                    } else {
+                      receitasPrevias += amount;
+                    }
                   } else if (status == 'Vale') {
-                    // Vale fica isolado e não mexe no previsto geral
                     receitasValePrevistas += amount;
                   }
                 } else {
                   if (status == 'Pago') {
                     gastosEfetivos += amount;
-                    gastosPrevios += amount;
                     if (isVale) {
                       gastosValeEfetivos += amount;
                       gastosValePrevistos += amount;
+                    } else {
+                      gastosPrevios += amount;
                     }
                   } else if (status == 'Pendente') {
                     despesasPendentes += amount;
-                    gastosPrevios += amount;
-                    if (isVale) gastosValePrevistos += amount;
+                    if (isVale) {
+                      gastosValePrevistos += amount;
+                    } else {
+                      gastosPrevios += amount;
+                    }
                   } else if (status == 'Vale') {
-                    // Vale fica isolado e não mexe no previsto geral
                     gastosValePrevistos += amount;
                   }
                 }
@@ -324,7 +330,6 @@ class _HeroCardState extends State<HeroCard> {
                   ),
                   const SizedBox(height: 10),
 
-                  // CARTÃO VALE (SALDO)
                   GestureDetector(
                     onTap: widget.onTapVale,
                     child: _buildItemCard(

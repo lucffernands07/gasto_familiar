@@ -2,12 +2,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
+import '../services/ad_service.dart';
 import '../services/backup_service.dart';
 import '../screens/settings_screen.dart';
 import '../screens/historico_screen.dart';
 import '../screens/privacy_screen.dart';
 import '../screens/terms_screen.dart';
-import '../screens/planejar_screen.dart'; // <- Import do novo ecrã de planeamento
+import '../screens/planejar_screen.dart';
 
 class CustomDrawer extends StatefulWidget {
   final VoidCallback onFamilyChanged;
@@ -159,33 +160,48 @@ class _CustomDrawerState extends State<CustomDrawer> {
             leading: Icon(Icons.history_rounded, color: widget.isDarkMode ? Colors.white70 : Colors.black87),
             title: Text('Histórico', style: TextStyle(color: widget.isDarkMode ? Colors.white : Colors.black87)),
             onTap: () async {
-              Navigator.pop(context);
+              final nav = Navigator.of(context);
               final familyId = await FamilyService().getActiveFamilyId();
-              if (context.mounted) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => HistoricoScreen(familyId: familyId, isDarkMode: widget.isDarkMode),
-                  ),
-                );
-              }
+              if (!mounted) return;
+              await AdService.instance.solicitarAcessoComAnuncio(
+                context,
+                tituloRecurso: 'Histórico',
+                onLiberado: () {
+                  nav.pop();
+                  nav.push(
+                    MaterialPageRoute(
+                      builder: (_) => HistoricoScreen(
+                        familyId: familyId,
+                        isDarkMode: widget.isDarkMode,
+                      ),
+                    ),
+                  );
+                },
+              );
             },
           ),
-          // Novo Menu Planejar integrado corretamente com o familyId
           ListTile(
             leading: Icon(Icons.map_outlined, color: widget.isDarkMode ? Colors.white70 : Colors.black87),
             title: Text('Planejar', style: TextStyle(color: widget.isDarkMode ? Colors.white : Colors.black87)),
             onTap: () async {
-              Navigator.pop(context);
+              final nav = Navigator.of(context);
               final familyId = await FamilyService().getActiveFamilyId();
-              if (context.mounted) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => PlanejarScreen(familyId: familyId, isDarkMode: widget.isDarkMode),
-                  ),
-                );
-              }
+              if (!mounted) return;
+              await AdService.instance.solicitarAcessoComAnuncio(
+                context,
+                tituloRecurso: 'Planejar',
+                onLiberado: () {
+                  nav.pop();
+                  nav.push(
+                    MaterialPageRoute(
+                      builder: (_) => PlanejarScreen(
+                        familyId: familyId,
+                        isDarkMode: widget.isDarkMode,
+                      ),
+                    ),
+                  );
+                },
+              );
             },
           ),
           const Divider(),

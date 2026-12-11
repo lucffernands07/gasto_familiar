@@ -14,11 +14,35 @@
       },
       "oauth_client": [
         {
+          "client_id": "170411335258-3psvm2fg0v2p8jcfknue16n2mp2c0gg9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.gastofamiliar.labseven",
+            "certificate_hash": "c26e064a837d1a55ab9f6d31ea083c08ef17884b"
+          }
+        },
+        {
+          "client_id": "170411335258-3v0enedfoujobe1dltn3mmbpcnfruvi0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.gastofamiliar.labseven",
+            "certificate_hash": "974f36a0559c586fdcc0842e57eb0928e5a885ab"
+          }
+        },
+        {
           "client_id": "170411335258-b62kv7u21sja5j7jc1hfi04jtvj5r74s.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "app.gastofamiliar.labseven",
             "certificate_hash": "4b242c887c8bf5f1535d0cb7b86264d285725eb7"
+          }
+        },
+        {
+          "client_id": "170411335258-dl9cjhsi2c0o69nio6ru98ho2lon1kb7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.gastofamiliar.labseven",
+            "certificate_hash": "e74e6fd8a3ccc5c46aac6ccdc233a3671745c12f"
           }
         },
         {

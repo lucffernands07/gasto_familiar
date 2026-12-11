@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/ad_service.dart';
 import '../services/backup_service.dart';
 import '../widgets/custom_drawer.dart';
 import '../widgets/hero_card.dart';
@@ -27,16 +28,21 @@ class _HomeScreenState extends State<HomeScreen> {
   String _familyId = 'familia_default';
   String _appTitle = 'Meus Gastos';
 
+  static const List<String> _mesesCurtos = [
+    'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
+    'jul', 'ago', 'set', 'out', 'nov', 'dez',
+  ];
+
   @override
   void initState() {
     super.initState();
+    AdService.instance.carregarAnuncioPremiado();
     _carregarDadosIniciais();
   }
 
   Future<void> _carregarDadosIniciais() async {
     final activeId = await FamilyService().getActiveFamilyId();
     final title = await FamilyService().getAppTitle();
-
     final prefs = await SharedPreferences.getInstance();
     final darkModeSaved = prefs.getBool('is_dark_mode') ?? false;
 
@@ -56,9 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _alternarTema(bool value) async {
-    setState(() {
-      _isDarkMode = value;
-    });
+    setState(() => _isDarkMode = value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('is_dark_mode', value);
   }
@@ -79,7 +83,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final int centavos = int.parse(limpo);
     final String parteInteira = (centavos ~/ 100).toString();
     final String centavosStr = (centavos % 100).toString().padLeft(2, '0');
-
     final StringBuffer inteiroFormatado = StringBuffer();
     for (int i = 0; i < parteInteira.length; i++) {
       if (i > 0 && (parteInteira.length - i) % 3 == 0) {
@@ -87,8 +90,13 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       inteiroFormatado.write(parteInteira[i]);
     }
-
     return '${inteiroFormatado.toString()},$centavosStr';
+  }
+
+  String _formatarDoubleBr(double valor) {
+    final int centavos = (valor * 100).round();
+    if (centavos == 0) return '0,00';
+    return _formatarCentavosBr(centavos.toString());
   }
 
   double _parseValorFormatado(String texto) {
@@ -113,33 +121,38 @@ class _HomeScreenState extends State<HomeScreen> {
   void _normalizarValorDaCalculadora(TextEditingController controller) {
     final String raw = controller.text.trim();
     if (raw.isEmpty) return;
-
     final double? parsed = double.tryParse(raw.replaceAll(',', '.'));
-    if (parsed != null) {
-      final int centavos = (parsed * 100).round();
-      final String formatado =
-          centavos > 0 ? _formatarCentavosBr(centavos.toString()) : '';
-      controller.value = TextEditingValue(
-        text: formatado,
-        selection: TextSelection.collapsed(offset: formatado.length),
-      );
-    } else {
-      final String formatado = _formatarCentavosBr(raw);
-      controller.value = TextEditingValue(
-        text: formatado,
-        selection: TextSelection.collapsed(offset: formatado.length),
-      );
-    }
+    final int centavos = parsed != null
+        ? (parsed * 100).round()
+        : int.tryParse(raw.replaceAll(RegExp(r'\D'), '')) ?? 0;
+    final String formatado =
+        centavos > 0 ? _formatarCentavosBr(centavos.toString()) : '';
+    controller.value = TextEditingValue(
+      text: formatado,
+      selection: TextSelection.collapsed(offset: formatado.length),
+    );
+  }
+
+  InputDecoration _inputDeco(String label) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle:
+          TextStyle(color: _isDarkMode ? Colors.white70 : Colors.black54),
+      border: const OutlineInputBorder(),
+      isDense: true,
+    );
+  }
+
+  TextStyle _textoCampo() {
+    return TextStyle(color: _isDarkMode ? Colors.white : Colors.black87);
   }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final userPhoto = user?.photoURL;
     final fallbackLetter = user?.email != null && user!.email!.isNotEmpty
         ? user.email![0].toUpperCase()
         : 'U';
-
     final Color backgroundColor =
         _isDarkMode ? const Color(0xFF121212) : const Color(0xFFFAF6EE);
     final Color textColor =
@@ -172,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 HomeTopBar(
                   appTitle: _appTitle,
-                  photoUrl: userPhoto,
+                  photoUrl: user?.photoURL,
                   fallbackLetter: fallbackLetter,
                   titleColor: titleColor,
                   iconColor: textColor,
@@ -187,22 +200,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 12),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 350),
-                  transitionBuilder:
-                      (Widget child, Animation<double> animation) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0.08, 0.0),
-                          end: Offset.zero,
-                        ).animate(CurvedAnimation(
-                          parent: animation,
-                          curve: Curves.easeInOut,
-                        )),
-                        child: child,
-                      ),
-                    );
-                  },
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0.08, 0.0),
+                        end: Offset.zero,
+                      ).animate(CurvedAnimation(
+                          parent: animation, curve: Curves.easeInOut)),
+                      child: child,
+                    ),
+                  ),
                   child: Column(
                     key: ValueKey<String>(
                         '${_mesSelecionado.year}-${_mesSelecionado.month}'),
@@ -250,56 +258,182 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _mostrarDialogAtualizarSaldoFamilia(BuildContext context) {
-    final saldoController = TextEditingController();
+  Future<void> _mostrarDialogAtualizarSaldoFamilia(BuildContext context) async {
     final String chaveMes =
         '${_mesSelecionado.year}_${_mesSelecionado.month.toString().padLeft(2, '0')}';
+    final String rotuloMes =
+        '${_mesesCurtos[_mesSelecionado.month - 1]}/${_mesSelecionado.year}';
+    final List membros = [];
+
+    try {
+      final doc = await _db.collection('families').doc(_familyId).get();
+      final rawMembros = doc.data()?['saldosPorMembro'];
+      if (rawMembros is Map && rawMembros[chaveMes] is List) {
+        for (final item in rawMembros[chaveMes]) {
+          if (item is Map) {
+            final double val = ((item['valor'] ?? 0.0) as num).toDouble();
+            final int centavos = (val * 100).round();
+            membros.add({
+              'nome': TextEditingController(text: (item['nome'] ?? '').toString()),
+              'valor': TextEditingController(
+                text: centavos > 0
+                    ? _formatarCentavosBr(centavos.toString())
+                    : '',
+              ),
+            });
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (membros.isEmpty) {
+      membros.add({
+        'nome': TextEditingController(),
+        'valor': TextEditingController(),
+      });
+    }
+    if (!context.mounted) return;
+
+    double calcularTotal() => membros.fold(
+          0.0,
+          (soma, m) => soma + _parseValorFormatado(m['valor']!.text),
+        );
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor:
-            _isDarkMode ? const Color(0xFF1E1E1E) : const Color(0xFFFAF6EE),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Saldo Família (${_mesSelecionado.month}/${_mesSelecionado.year})',
-          style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: _isDarkMode ? Colors.white : Colors.black87),
-        ),
-        content: TextField(
-          controller: saldoController,
-          keyboardType: TextInputType.number,
-          inputFormatters: _formatadoresValorMoeda(),
-          style: TextStyle(color: _isDarkMode ? Colors.white : Colors.black87),
-          decoration: InputDecoration(
-            labelText: 'Saldo Família deste Mês (R\$)',
-            labelStyle: TextStyle(
-                color: _isDarkMode ? Colors.white70 : Colors.black54),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              final novoSaldo = _parseValorFormatado(saldoController.text);
-              await _db.collection('families').doc(_familyId).set({
-                'saldosMensais': {chaveMes: novoSaldo},
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-
-              if (context.mounted) Navigator.pop(context);
-              setState(() {});
-            },
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD4E6F1)),
-            child: const Text('Salvar',
-                style: TextStyle(color: Color(0xFF2C3E50))),
-          ),
-        ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, setStateDialog) {
+          final double total = calcularTotal();
+          return AlertDialog(
+            backgroundColor: _isDarkMode
+                ? const Color(0xFF1E1E1E)
+                : const Color(0xFFFAF6EE),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Saldo Família',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: _isDarkMode ? Colors.white : Colors.black87)),
+                Text(rotuloMes,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: _isDarkMode ? Colors.white70 : Colors.black54)),
+              ],
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ...List.generate(membros.length, (i) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: TextField(
+                                controller: membros[i]['nome'],
+                                style: _textoCampo(),
+                                decoration: _inputDeco('Nome'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 5,
+                              child: TextField(
+                                controller: membros[i]['valor'],
+                                keyboardType: TextInputType.number,
+                                inputFormatters: _formatadoresValorMoeda(),
+                                onChanged: (_) => setStateDialog(() {}),
+                                style: _textoCampo(),
+                                decoration: _inputDeco('Valor'),
+                              ),
+                            ),
+                            if (membros.length > 1)
+                              IconButton(
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () =>
+                                    setStateDialog(() => membros.removeAt(i)),
+                              ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const Divider(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Saldo Família:',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: _isDarkMode
+                                    ? Colors.white
+                                    : Colors.black87)),
+                        Text(_formatarDoubleBr(total),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: _isDarkMode
+                                    ? Colors.white
+                                    : Colors.black87)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => setStateDialog(() => membros.add({
+                              'nome': TextEditingController(),
+                              'valor': TextEditingController(),
+                            })),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Adicionar membro +'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancelar')),
+              ElevatedButton(
+                onPressed: () async {
+                  final listaSalvar = [];
+                  double somaFinal = 0.0;
+                  for (final m in membros) {
+                    final nome = m['nome']!.text.trim();
+                    final val = _parseValorFormatado(m['valor']!.text);
+                    if (nome.isNotEmpty || val > 0) {
+                      listaSalvar.add({
+                        'nome': nome.isNotEmpty ? nome : 'Membro',
+                        'valor': val,
+                      });
+                      somaFinal += val;
+                    }
+                  }
+                  await _db.collection('families').doc(_familyId).set({
+                    'saldosMensais': {chaveMes: somaFinal},
+                    'saldosPorMembro': {chaveMes: listaSalvar},
+                    'updatedAt': FieldValue.serverTimestamp(),
+                  }, SetOptions(merge: true));
+                  if (context.mounted) Navigator.pop(context);
+                  setState(() {});
+                },
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD4E6F1)),
+                child: const Text('Salvar',
+                    style: TextStyle(color: Color(0xFF2C3E50))),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -316,9 +450,9 @@ class _HomeScreenState extends State<HomeScreen> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         ),
-        child: Row(
+        child: const Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             Icon(Icons.add, color: Color(0xFF2C3E50), size: 22),
             SizedBox(width: 6),
             Text('Lançar',
@@ -334,8 +468,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _mostrarDialogLancarTransacao(BuildContext context,
       {String tipoInicial = 'receita'}) async {
-    Set<String> categoriasExistentes = {};
-    Set<String> descricoesExistentes = {};
+    final Set<String> categoriasExistentes = {};
+    final Set<String> descricoesExistentes = {};
 
     try {
       final txSnapshot = await _db
@@ -357,28 +491,25 @@ class _HomeScreenState extends State<HomeScreen> {
     final valorController = TextEditingController();
     final descricaoController = TextEditingController();
     final categoriaController = TextEditingController();
-
     String tipoSelecionado = tipoInicial;
-    String statusSelecionado =
-        tipoInicial == 'receita' ? 'Recebido' : 'Pago';
+    String statusSelecionado = tipoInicial == 'receita' ? 'Recebido' : 'Pago';
     bool isValeSelecionado = false;
 
     if (!context.mounted) return;
 
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setStateDialog) => AlertDialog(
-          backgroundColor:
-              _isDarkMode ? const Color(0xFF1E1E1E) : const Color(0xFFFAF6EE),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setStateDialog) => AlertDialog(
+          backgroundColor: _isDarkMode
+              ? const Color(0xFF1E1E1E)
+              : const Color(0xFFFAF6EE),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(
-            'Nova Transação',
-            style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: _isDarkMode ? Colors.white : Colors.black87),
-          ),
+          title: Text('Nova Transação',
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: _isDarkMode ? Colors.white : Colors.black87)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -417,90 +548,52 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 16),
                 Autocomplete<String>(
-                  optionsBuilder: (TextEditingValue textEditingValue) {
-                    if (textEditingValue.text == '') return categoriasExistentes;
-                    return categoriasExistentes.where((String option) => option
-                        .toLowerCase()
-                        .contains(textEditingValue.text.toLowerCase()));
-                  },
-                  onSelected: (selection) => categoriaController.text = selection,
-                  fieldViewBuilder:
-                      (context, controller, focusNode, onFieldSubmitted) {
-                    return TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      onChanged: (val) => categoriaController.text = val,
-                      style: TextStyle(
-                          color: _isDarkMode ? Colors.white : Colors.black87),
-                      decoration: InputDecoration(
-                        labelText: 'Nome da Coluna / Categoria',
-                        labelStyle: TextStyle(
-                            color: _isDarkMode
-                                ? Colors.white70
-                                : Colors.black54),
-                        border: const OutlineInputBorder(),
-                      ),
-                    );
-                  },
+                  optionsBuilder: (val) => val.text.isEmpty
+                      ? categoriasExistentes
+                      : categoriasExistentes.where((o) =>
+                          o.toLowerCase().contains(val.text.toLowerCase())),
+                  onSelected: (s) => categoriaController.text = s,
+                  fieldViewBuilder: (ctx, ctrl, focus, onSubmit) => TextField(
+                    controller: ctrl,
+                    focusNode: focus,
+                    onChanged: (v) => categoriaController.text = v,
+                    style: _textoCampo(),
+                    decoration: _inputDeco('Nome da Coluna / Categoria'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Autocomplete<String>(
-                  optionsBuilder: (TextEditingValue textEditingValue) {
-                    if (textEditingValue.text == '') return descricoesExistentes;
-                    return descricoesExistentes.where((String option) => option
-                        .toLowerCase()
-                        .contains(textEditingValue.text.toLowerCase()));
-                  },
-                  onSelected: (selection) => descricaoController.text = selection,
-                  fieldViewBuilder:
-                      (context, controller, focusNode, onFieldSubmitted) {
-                    return TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      onChanged: (val) => descricaoController.text = val,
-                      style: TextStyle(
-                          color: _isDarkMode ? Colors.white : Colors.black87),
-                      decoration: InputDecoration(
-                        labelText: 'Descrição (Ex: Salário / Luz)',
-                        labelStyle: TextStyle(
-                            color: _isDarkMode
-                                ? Colors.white70
-                                : Colors.black54),
-                        border: const OutlineInputBorder(),
-                      ),
-                    );
-                  },
+                  optionsBuilder: (val) => val.text.isEmpty
+                      ? descricoesExistentes
+                      : descricoesExistentes.where((o) =>
+                          o.toLowerCase().contains(val.text.toLowerCase())),
+                  onSelected: (s) => descricaoController.text = s,
+                  fieldViewBuilder: (ctx, ctrl, focus, onSubmit) => TextField(
+                    controller: ctrl,
+                    focusNode: focus,
+                    onChanged: (v) => descricaoController.text = v,
+                    style: _textoCampo(),
+                    decoration: _inputDeco('Descrição (Ex: Salário / Luz)'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: valorController,
                   keyboardType: TextInputType.number,
                   inputFormatters: _formatadoresValorMoeda(),
-                  style: TextStyle(
-                      color: _isDarkMode ? Colors.white : Colors.black87),
-                  decoration: InputDecoration(
-                    labelText: 'Valor (R\$)',
-                    labelStyle: TextStyle(
-                        color: _isDarkMode ? Colors.white70 : Colors.black54),
-                    border: const OutlineInputBorder(),
-                  ),
+                  style: _textoCampo(),
+                  decoration: _inputDeco('Valor (R\$)'),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: ['Recebido', 'Pago', 'Pendente', 'Vale']
+                  initialValue: ['Recebido', 'Pago', 'Pendente', 'Vale']
                           .contains(statusSelecionado)
                       ? statusSelecionado
                       : (tipoSelecionado == 'receita' ? 'Recebido' : 'Pago'),
                   dropdownColor:
                       _isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
-                  style: TextStyle(
-                      color: _isDarkMode ? Colors.white : Colors.black87),
-                  decoration: InputDecoration(
-                    labelText: 'Status',
-                    labelStyle: TextStyle(
-                        color: _isDarkMode ? Colors.white70 : Colors.black54),
-                    border: const OutlineInputBorder(),
-                  ),
+                  style: _textoCampo(),
+                  decoration: _inputDeco('Status'),
                   items: tipoSelecionado == 'receita'
                       ? const [
                           DropdownMenuItem(
@@ -526,12 +619,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 CheckboxListTile(
-                  title: Text(
-                    'Incluir no cálculo de Vale',
-                    style: TextStyle(
-                        fontSize: 14,
-                        color: _isDarkMode ? Colors.white : Colors.black87),
-                  ),
+                  title: Text('Incluir no cálculo de Vale',
+                      style: TextStyle(
+                          fontSize: 14,
+                          color: _isDarkMode ? Colors.white : Colors.black87)),
                   value: isValeSelecionado,
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
@@ -561,7 +652,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 tooltip: 'Calculadora',
                 onPressed: () {
                   CalculadoraDialog.mostrar(
-                      context, valorController, _isDarkMode);
+                      dialogContext, valorController, _isDarkMode);
                   Future.microtask(
                       () => _normalizarValorDaCalculadora(valorController));
                 },
@@ -571,9 +662,8 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar'),
-                ),
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Cancelar')),
                 const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: () async {
@@ -595,7 +685,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       final diaApropriado = agora.day > ultimoDiaDoMes
                           ? ultimoDiaDoMes
                           : agora.day;
-
                       final dataParaSalvar = DateTime(
                         _mesSelecionado.year,
                         _mesSelecionado.month,
@@ -624,13 +713,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         'valor': valor,
                         'tipo': tipoSelecionado,
                         'status': statusSelecionado,
-                        'isVale':
-                            statusSelecionado == 'Vale' ? true : isValeSelecionado,
+                        'isVale': statusSelecionado == 'Vale'
+                            ? true
+                            : isValeSelecionado,
                         'createdAt': Timestamp.fromDate(dataParaSalvar),
                       });
 
-                      if (context.mounted) Navigator.pop(context);
+                      if (dialogContext.mounted) Navigator.pop(dialogContext);
                       setState(() {});
+
+                      if (mounted) {
+                        await AdService.instance
+                            .registrarLancamentoEVerificarAnuncio(this.context);
+                      }
                     }
                   },
                   style: ElevatedButton.styleFrom(
