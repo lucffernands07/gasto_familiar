@@ -30,6 +30,14 @@
           }
         },
         {
+          "client_id": "170411335258-96fdrvve9u3ar62q2ucajjjkfbj4ih3p.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.gastofamiliar.labseven",
+            "certificate_hash": "1f8144ce722d983069d5c5ba3ca2ec94847d6328"
+          }
+        },
+        {
           "client_id": "170411335258-b62kv7u21sja5j7jc1hfi04jtvj5r74s.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
