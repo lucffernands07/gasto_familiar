@@ -46,7 +46,6 @@ class GastoFamiliarApp extends StatelessWidget {
           }
 
           if (snapshot.hasData && snapshot.data != null) {
-            // Garante que o token de acesso ao Google Drive também seja renovado ao reabrir
             authService.restoreGoogleSession();
             return const HomeScreen();
           }
