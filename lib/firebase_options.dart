@@ -21,14 +21,14 @@ class DefaultFirebaseOptions {
     messagingSenderId: '170411335258',
     projectId: 'controle-familiar-b9057',
     authDomain: 'https://firebaseapp.com',
-    storageBucket: 'https://appspot.com',
+    storageBucket: 'controle-familiar-b9057.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDq_GMcCXsvskqYgaAZ37BeezGV0KqiPyE',
+    apiKey: 'AIzaSyALnFM1cKm7W0vB2pDnTzhxaHIFoUp-yO8',
     appId: '1:170411335258:android:ab495b9ece7edd5d92c263',
     messagingSenderId: '170411335258',
     projectId: 'controle-familiar-b9057',
-    storageBucket: 'https://appspot.com',
+    storageBucket: 'controle-familiar-b9057.firebasestorage.app',
   );
 }
