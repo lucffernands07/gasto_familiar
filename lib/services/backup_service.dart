@@ -11,11 +11,16 @@ class FamilyService {
   factory FamilyService() => _instance;
   FamilyService._internal();
 
+  static const String _webClientId =
+      '170411335258-0oa5v413oh9e7ta7h8qu2lsane6h44eh.apps.googleusercontent.com';
+  static const String _driveFileScope =
+      'https://www.googleapis.com/auth/drive.file';
+
   final FirebaseFirestore _db = FirebaseFirestore.instance;
-  
+
   final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId: kIsWeb ? '170411335258-0oa5v413oh9e7ta7h8qu2lsane6h44eh.apps.googleusercontent.com' : null,
-    scopes: ['https://www.googleapis.com/auth/drive.file'],
+    clientId: kIsWeb ? _webClientId : null,
+    serverClientId: kIsWeb ? null : _webClientId,
   );
 
   Future<String> getActiveFamilyId() async {
@@ -174,7 +179,7 @@ class FamilyService {
       for (var tx in data['transactions']) {
         if (tx is Map) {
           final String id = tx['id']?.toString() ?? _db.collection('families').doc().id;
-          
+
           dynamic createdAtValue = FieldValue.serverTimestamp();
           if (tx['createdAt'] != null) {
             final parsedDate = DateTime.tryParse(tx['createdAt'].toString());
@@ -229,30 +234,22 @@ class FamilyService {
     });
   }
 
-  // Lógica robusta do token do Drive ajustada para Web e Mobile
-  Future <Map<String, String>> _getGoogleAuthHeaders() async {
+  // Solicita e valida o escopo do Drive sob demanda na Web e Mobile
+  Future> _getGoogleAuthHeaders() async {
     GoogleSignInAccount? googleUser = _googleSignIn.currentUser;
-    
-    if (googleUser == null) {
-      googleUser = await _googleSignIn.signInSilently();
-    }
-    
-    if (googleUser == null) {
-      googleUser = await _googleSignIn.signIn();
-    }
+
+    googleUser ??= await _googleSignIn.signInSilently();
+    googleUser ??= await _googleSignIn.signIn();
 
     if (googleUser == null) {
       throw Exception('Autenticação com o Google cancelada.');
     }
 
-    // Na Web, é obrigatório garantir explicitamente que o escopo do Drive foi concedido na sessão atual
-    if (kIsWeb) {
-      final bool hasAccess = await _googleSignIn.canAccessScopes(['https://www.googleapis.com/auth/drive.file']);
-      if (!hasAccess) {
-        final bool granted = await _googleSignIn.requestScopes(['https://www.googleapis.com/auth/drive.file']);
-        if (!granted) {
-          throw Exception('Permissão para o Google Drive foi recusada.');
-        }
+    final bool hasAccess = await _googleSignIn.canAccessScopes([_driveFileScope]);
+    if (!hasAccess) {
+      final bool granted = await _googleSignIn.requestScopes([_driveFileScope]);
+      if (!granted) {
+        throw Exception('Permissão para o Google Drive foi recusada.');
       }
     }
 
