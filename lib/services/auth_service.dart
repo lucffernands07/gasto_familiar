@@ -6,6 +6,9 @@ class AuthService {
   static const String _webClientId =
       '170411335258-0oa5v413oh9e7ta7h8qu2lsane6h44eh.apps.googleusercontent.com';
 
+  static const String driveFileScope =
+      'https://www.googleapis.com/auth/drive.file';
+
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   final GoogleSignIn _googleSignIn = GoogleSignIn(
@@ -13,7 +16,6 @@ class AuthService {
     serverClientId: kIsWeb ? null : _webClientId,
     scopes: [
       'email',
-      'https://www.googleapis.com/auth/drive.file',
     ],
   );
 
@@ -24,7 +26,7 @@ class AuthService {
   Future<UserCredential?> signInWithGoogle() async {
     try {
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) return null;
+      if (googleUser == null) return null; // Usuário cancelou
 
       final GoogleSignInAuthentication googleAuth =
           await googleUser.authentication;
@@ -41,7 +43,23 @@ class AuthService {
     }
   }
 
-  /// Restaura a sessão do Google Sign-In silenciosamente ao abrir o app
+  /// Solicita o escopo do Google Drive sob demanda (ex.: antes de salvar ou restaurar backup).
+  Future<bool> requestDriveScope() async {
+    try {
+      GoogleSignInAccount? account =
+          _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
+      account ??= await _googleSignIn.signIn();
+      if (account == null) return false;
+
+      final granted = await _googleSignIn.requestScopes([driveFileScope]);
+      return granted;
+    } catch (e) {
+      debugPrint('Erro ao solicitar escopo do Google Drive: $e');
+      return false;
+    }
+  }
+
+  /// Restaura a sessão básica do Google Sign-In silenciosamente ao abrir o app.
   Future<GoogleSignInAccount?> restoreGoogleSession() async {
     try {
       return await _googleSignIn.signInSilently();
