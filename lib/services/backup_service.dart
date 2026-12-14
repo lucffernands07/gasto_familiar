@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -234,34 +235,36 @@ class FamilyService {
     });
   }
 
-  // Solicita e valida o escopo do Drive sob demanda na Web e Mobile
-  Future> _getGoogleAuthHeaders() async {
-    GoogleSignInAccount? googleUser = _googleSignIn.currentUser;
+  Future<Map<String, String>> _getGoogleAuthHeaders() async {
+      GoogleSignInAccount? googleUser = _googleSignIn.currentUser;
+      googleUser ??= await _googleSignIn.signInSilently();
+      googleUser ??= await _googleSignIn.signIn();
 
-    googleUser ??= await _googleSignIn.signInSilently();
-    googleUser ??= await _googleSignIn.signIn();
-
-    if (googleUser == null) {
-      throw Exception('Autenticação com o Google cancelada.');
-    }
-
-    final bool hasAccess = await _googleSignIn.canAccessScopes([_driveFileScope]);
-    if (!hasAccess) {
-      final bool granted = await _googleSignIn.requestScopes([_driveFileScope]);
-      if (!granted) {
-        throw Exception('Permissão para o Google Drive foi recusada.');
+      if (googleUser == null) {
+        throw Exception('Autenticação com o Google cancelada.');
       }
+
+      if (!kIsWeb) {
+        final bool hasAccess =
+            await _googleSignIn.canAccessScopes([_driveFileScope]);
+        if (!hasAccess) {
+          final bool granted =
+              await _googleSignIn.requestScopes([_driveFileScope]);
+          if (!granted) {
+            throw Exception('Permissão para o Google Drive foi recusada.');
+          }
+        }
+      }
+
+      final GoogleSignInAuthentication auth = await googleUser.authentication;
+      final String? accessToken = auth.accessToken;
+
+      if (accessToken == null) {
+        throw Exception('Não foi possível obter o token de acesso do Google.');
+      }
+
+      return {'Authorization': 'Bearer $accessToken'};
     }
-
-    final GoogleSignInAuthentication auth = await googleUser.authentication;
-    final String? accessToken = auth.accessToken;
-
-    if (accessToken == null) {
-      throw Exception('Não foi possível obter o token de acesso do Google.');
-    }
-
-    return {'Authorization': 'Bearer $accessToken'};
-  }
 
   Future<void> fazerBackupGoogleDrive() async {
     final jsonString = await fazerBackup();
